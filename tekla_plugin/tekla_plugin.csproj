@@ -1,0 +1,48 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+
+  </ItemGroup>
+
+  <ItemGroup>
+
+    <Reference Include="Tekla.Structures">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\Net48Runtime\Tekla.Structures.dll</HintPath>
+    </Reference>
+
+    <Reference Include="Tekla.Structures.Model">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\Tekla.Structures.Model.dll</HintPath>
+    </Reference>
+
+    <Reference Include="Tekla.Structures.Geometry3d.Compatibility">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\Tekla.Structures.Geometry3d.Compatibility.dll</HintPath>
+    </Reference>
+
+    <Reference Include="System.Memory">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\System.Memory.dll</HintPath>
+    </Reference>
+
+    <Reference Include="System.Runtime.CompilerServices.Unsafe">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+
+    <Reference Include="System.Threading.Tasks.Extensions">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+
+    <Reference Include="Trimble.Remoting">
+      <HintPath>C:\Program Files\Tekla Structures\2026.0\bin\Trimble.Remoting.dll</HintPath>
+    </Reference>
+
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+__pycache__/
+*.pyc
+.env
+output/
+output_json/
+*.user
+*.suo
