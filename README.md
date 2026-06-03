@@ -1,93 +1,129 @@
 # TeklaD2AI
 
+TeklaD2AI converts natural language instructions into Tekla Structures model updates.
 
+## Workflow
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/Tahseen78/teklad2ai.git
-git branch -M main
-git push -uf origin main
+```text
+User query
+-> FastAPI backend
+-> Groq LLM
+-> Structured JSON command
+-> Tekla C# plugin
+-> Tekla model creation/modification
+-> Exported model JSON
+-> CSV and EDA outputs
 ```
 
-## Integrate with your tools
+## Project Structure
 
-* [Set up project integrations](https://gitlab.com/Tahseen78/teklad2ai/-/settings/integrations)
+```text
+backend/
+  main.py              FastAPI app, Groq call, CSV/EDA/download endpoints
+  requirements.txt     Python dependencies
+  .env.example         Example environment file
 
-## Collaborate with your team
+tekla_plugin/
+  Program.cs           Tekla Structures plugin console app
+  tekla_plugin.csproj  .NET Framework 4.8 project
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+output/                Generated model JSON, CSV, and EDA files
+output_json/           Generated command JSON for the plugin
+```
 
-## Test and Deploy
+`output/`, `output_json/`, `.env`, `bin/`, and `obj/` are ignored by Git.
 
-Use the built-in continuous integration in GitLab.
+## Requirements
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+- Windows
+- Tekla Structures 2026 installed
+- Tekla model open before running `/generate`
+- Python 3.10+
+- .NET SDK with .NET Framework 4.8 build support
+- Groq API key
 
-***
+## Setup
 
-# Editing this README
+Create the backend environment file:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```powershell
+cd F:\teklad2ai-main\backend
+copy .env.example .env
+```
 
-## Suggestions for a good README
+Add your Groq key in `backend\.env`:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```env
+GROQ_API_KEY=your_real_groq_key_here
+```
 
-## Name
-Choose a self-explaining name for your project.
+Install Python dependencies:
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```powershell
+cd F:\teklad2ai-main\backend
+pip install -r requirements.txt
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Build the Tekla plugin:
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```powershell
+cd F:\teklad2ai-main\tekla_plugin
+dotnet build
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Run the backend:
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```powershell
+cd F:\teklad2ai-main\backend
+python -m uvicorn main:app --reload
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Open FastAPI docs:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```text
+http://127.0.0.1:8000/docs
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Example Prompt
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Use `POST /generate` with:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```json
+{
+  "text": "Create a simple 3D steel tower structure. Make it 6000 mm tall, 3000 mm wide in X direction, and 3000 mm wide in Y direction. Use four vertical columns at the corners, horizontal beams at bottom, middle, and top levels, and diagonal braces on all sides. Use profile D100 and material Steel_Undefined."
+}
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## API Endpoints
 
-## License
-For open source projects, say how it is licensed.
+- `POST /generate` creates, modifies, or deletes Tekla members from a text prompt.
+- `GET /model` returns the latest exported Tekla model JSON.
+- `GET /model/csv` creates `output/model.csv`.
+- `GET /model/csv/download` downloads the model CSV.
+- `GET /model/json/download` downloads the model JSON.
+- `GET /model/eda` returns EDA summary in the browser.
+- `GET /model/eda/export` creates EDA CSV files in `output/eda`.
+- `GET /model/eda/summary/download` downloads the EDA summary CSV.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Extracted Data
+
+The CSV includes:
+
+- object id and Tekla GUID
+- type, name, class
+- profile and material
+- start/end X, Y, Z coordinates
+- member length
+
+The EDA output includes:
+
+- total object count
+- counts by type/profile/material
+- total, minimum, maximum, and average member length
+- X/Y/Z bounding box
+- base area, front elevation area, and side elevation area
+
+## Notes
+
+The current MVP supports Tekla beam objects used as beams, columns, and diagonal braces.
+Future work can add plates, bolts, connections, reports, and true steel surface-area calculations from profile properties.
