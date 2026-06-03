@@ -19,6 +19,8 @@ PLUGIN_PATH = PROJECT_ROOT / "tekla_plugin" / "bin" / "Debug" / "net48" / "tekla
 COMMAND_PATH = OUTPUT_JSON_DIR / "beam.json"
 MODEL_CSV_PATH = OUTPUT_DIR / "model.csv"
 EDA_DIR = OUTPUT_DIR / "eda"
+GRAPH_DIR = OUTPUT_DIR / "graph"
+GRAPH_HTML_PATH = GRAPH_DIR / "network_graph.html"
 
 load_dotenv()
 
@@ -289,6 +291,38 @@ def download_eda_summary():
     )
 
 
+@app.get("/model/graph")
+def model_graph():
+    rows = get_model_rows()
+    graph = build_networkx_graph(rows)
+    return graph_summary(graph)
+
+
+@app.get("/model/graph/export")
+def export_model_graph():
+    rows = get_model_rows()
+    graph = build_networkx_graph(rows)
+
+    GRAPH_DIR.mkdir(exist_ok=True)
+    write_interactive_graph_html(graph, GRAPH_HTML_PATH)
+
+    return {
+        "status": "success",
+        "graph_path": str(GRAPH_HTML_PATH),
+        "summary": graph_summary(graph),
+    }
+
+
+@app.get("/model/graph/html/download")
+def download_model_graph_html():
+    export_model_graph()
+    return FileResponse(
+        path=str(GRAPH_HTML_PATH),
+        media_type="text/html",
+        filename="tekla_network_graph.html",
+    )
+
+
 def build_eda(rows):
     lengths = [row["length"] for row in rows if isinstance(row["length"], (int, float))]
     types = count_by(rows, "type")
@@ -335,6 +369,224 @@ def build_eda(rows):
             "side_area_yz": round(size["y"] * size["z"], 2),
         },
     }
+
+
+def get_model_rows():
+    model_data = load_model_context()
+    return model_elements_to_rows(model_data.get("elements", []))
+
+
+def build_networkx_graph(rows):
+    try:
+        import networkx as nx
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="networkx is missing. Run: pip install -r requirements.txt",
+        ) from exc
+
+    graph = nx.MultiGraph()
+
+    for row in rows:
+        start_key = coordinate_key(row["start_x"], row["start_y"], row["start_z"])
+        end_key = coordinate_key(row["end_x"], row["end_y"], row["end_z"])
+
+        graph.add_node(
+            start_key,
+            label=start_key,
+            x=row["start_x"],
+            y=row["start_y"],
+            z=row["start_z"],
+        )
+        graph.add_node(
+            end_key,
+            label=end_key,
+            x=row["end_x"],
+            y=row["end_y"],
+            z=row["end_z"],
+        )
+        graph.add_edge(
+            start_key,
+            end_key,
+            id=row["id"],
+            type=row["type"],
+            profile=row["profile"],
+            material=row["material"],
+            length=row["length"],
+            guid=row["guid"],
+        )
+
+    return graph
+
+
+def graph_summary(graph):
+    import networkx as nx
+
+    degrees = dict(graph.degree())
+    most_connected = sorted(degrees.items(), key=lambda item: item[1], reverse=True)[:10]
+    components = list(nx.connected_components(graph))
+    isolated = list(nx.isolates(graph))
+
+    return {
+        "total_joints": graph.number_of_nodes(),
+        "total_members": graph.number_of_edges(),
+        "connected_components": len(components),
+        "isolated_joints": isolated,
+        "most_connected_joints": [
+            {"joint": joint, "connected_members": degree}
+            for joint, degree in most_connected
+        ],
+        "member_types": count_edge_values(graph, "type"),
+    }
+
+
+def write_interactive_graph_html(graph, path):
+    try:
+        from pyvis.network import Network
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="pyvis is missing. Run: pip install -r requirements.txt",
+        ) from exc
+
+    network = Network(
+        height="760px",
+        width="100%",
+        bgcolor="#ffffff",
+        font_color="#1f2937",
+        notebook=False,
+        cdn_resources="in_line",
+    )
+
+    degrees = dict(graph.degree())
+    max_degree = max(degrees.values()) if degrees else 1
+
+    for node_id, attrs in graph.nodes(data=True):
+        degree = degrees.get(node_id, 0)
+        color = graph_node_color(degree, max_degree)
+        size = 14 + (degree * 4)
+        title = (
+            f"Joint: {node_id}<br>"
+            f"Connected members: {degree}<br>"
+            f"X: {attrs.get('x')}<br>"
+            f"Y: {attrs.get('y')}<br>"
+            f"Z: {attrs.get('z')}"
+        )
+        network.add_node(
+            node_id,
+            label=str(degree),
+            title=title,
+            color=color,
+            size=size,
+        )
+
+    for start, end, attrs in graph.edges(data=True):
+        member_type = attrs.get("type", "member")
+        edge_title = (
+            f"Member: {attrs.get('id')}<br>"
+            f"Type: {member_type}<br>"
+            f"Profile: {attrs.get('profile')}<br>"
+            f"Material: {attrs.get('material')}<br>"
+            f"Length: {attrs.get('length')} mm<br>"
+            f"Start: {start}<br>"
+            f"End: {end}"
+        )
+        network.add_edge(
+            start,
+            end,
+            title=edge_title,
+            label=attrs.get("id", ""),
+            color=graph_edge_color(member_type),
+            width=2,
+        )
+
+    network.set_options(
+        """
+        {
+          "nodes": {
+            "borderWidth": 2,
+            "font": {
+              "size": 16,
+              "face": "arial"
+            }
+          },
+          "edges": {
+            "smooth": {
+              "enabled": true,
+              "type": "dynamic"
+            },
+            "font": {
+              "size": 10,
+              "align": "middle"
+            }
+          },
+          "physics": {
+            "barnesHut": {
+              "gravitationalConstant": -9000,
+              "centralGravity": 0.22,
+              "springLength": 145,
+              "springConstant": 0.035,
+              "damping": 0.25
+            },
+            "minVelocity": 0.75
+          },
+          "interaction": {
+            "hover": true,
+            "tooltipDelay": 100,
+            "navigationButtons": true,
+            "keyboard": true
+          }
+        }
+        """
+    )
+    html = network.generate_html(notebook=False)
+    path.write_text(html, encoding="utf-8")
+
+
+def coordinate_key(x, y, z):
+    return f"({format_number(x)}, {format_number(y)}, {format_number(z)})"
+
+
+def format_number(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+    if abs(number) < 0.0001:
+        number = 0
+
+    number = round(number, 3)
+    if number.is_integer():
+        return str(int(number))
+    return str(number)
+
+
+def count_edge_values(graph, field):
+    counts = {}
+    for _, _, attrs in graph.edges(data=True):
+        value = attrs.get(field) or "unknown"
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def graph_node_color(degree, max_degree):
+    if degree == 0:
+        return "#ef4444"
+    if degree == max_degree and max_degree > 2:
+        return "#f59e0b"
+    if degree >= 4:
+        return "#2563eb"
+    return "#38bdf8"
+
+
+def graph_edge_color(member_type):
+    colors = {
+        "beam": "#2563eb",
+        "column": "#16a34a",
+        "brace": "#f97316",
+    }
+    return colors.get((member_type or "").lower(), "#64748b")
 
 
 def load_model_context():

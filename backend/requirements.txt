@@ -3,3 +3,5 @@ uvicorn
 requests
 groq
 python-dotenv
+networkx
+pyvis

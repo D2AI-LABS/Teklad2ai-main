@@ -104,6 +104,9 @@ Use `POST /generate` with:
 - `GET /model/eda` returns EDA summary in the browser.
 - `GET /model/eda/export` creates EDA CSV files in `output/eda`.
 - `GET /model/eda/summary/download` downloads the EDA summary CSV.
+- `GET /model/graph` returns NetworkX graph connectivity analysis.
+- `GET /model/graph/export` creates an interactive network graph in `output/graph`.
+- `GET /model/graph/html/download` downloads the interactive graph HTML.
 
 ## Extracted Data
 
@@ -122,6 +125,15 @@ The EDA output includes:
 - total, minimum, maximum, and average member length
 - X/Y/Z bounding box
 - base area, front elevation area, and side elevation area
+
+The network graph output shows:
+
+- joints as nodes
+- beams, columns, and braces as edges
+- connected member count per joint
+- connected components
+- highly connected joints
+- hover details for coordinates and member properties
 
 ## Notes
 
